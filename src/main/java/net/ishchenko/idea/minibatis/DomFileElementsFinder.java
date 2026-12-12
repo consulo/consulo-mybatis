@@ -8,12 +8,12 @@ import consulo.annotation.component.ServiceAPI;
 import consulo.annotation.component.ServiceImpl;
 import consulo.application.Application;
 import consulo.application.util.function.CommonProcessors;
-import consulo.application.util.function.Processor;
 import consulo.language.psi.scope.GlobalSearchScope;
 import consulo.project.Project;
 import consulo.xml.dom.DomElement;
 import consulo.xml.dom.DomFileElement;
 import consulo.xml.dom.DomService;
+import jakarta.annotation.Nonnull;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import net.ishchenko.idea.minibatis.model.mapper.Mapper;
@@ -22,14 +22,12 @@ import net.ishchenko.idea.minibatis.model.sqlmap.ResultMap;
 import net.ishchenko.idea.minibatis.model.sqlmap.SqlMap;
 import net.ishchenko.idea.minibatis.model.sqlmap.SqlMapIdentifiableStatement;
 
-import jakarta.annotation.Nonnull;
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
- * Created by IntelliJ IDEA.
- * User: Max
- * Date: 01.01.12
- * Time: 16:03
+ * @author Max
+ * @since 2012-01-01
  */
 @Singleton
 @ServiceAPI(ComponentScope.PROJECT)
@@ -48,9 +46,8 @@ public class DomFileElementsFinder
 		this.application = application;
 	}
 
-	public void processSqlMapStatements(@Nonnull String targetNamespace, @Nonnull String targetId, @Nonnull Processor<? super SqlMapIdentifiableStatement> processor)
+	public void processSqlMapStatements(@Nonnull String targetNamespace, @Nonnull String targetId, @Nonnull Predicate<? super SqlMapIdentifiableStatement> processor)
 	{
-
 		nsloop:
 		for(DomFileElement<SqlMap> fileElement : findSqlMapFileElements())
 		{
@@ -62,7 +59,7 @@ public class DomFileElementsFinder
 				{
 					if(targetId.equals(statement.getId().getRawText()))
 					{
-						if(!processor.process(statement))
+						if(!processor.test(statement))
 						{
 							return;
 						}
@@ -71,12 +68,10 @@ public class DomFileElementsFinder
 				}
 			}
 		}
-
 	}
 
-	public void processSqlMapStatementNames(@Nonnull Processor<String> processor)
+	public void processSqlMapStatementNames(@Nonnull Predicate<String> processor)
 	{
-
 		for(DomFileElement<SqlMap> fileElement : findSqlMapFileElements())
 		{
 			SqlMap rootElement = fileElement.getRootElement();
@@ -84,49 +79,40 @@ public class DomFileElementsFinder
 			for(SqlMapIdentifiableStatement statement : rootElement.getIdentifiableStatements())
 			{
 				String id = statement.getId().getRawText();
-				if(id != null && (namespace != null && !processor.process(namespace + "." + id) || namespace == null && !processor.process(id)))
+				if(id != null && (namespace != null && !processor.test(namespace + "." + id) || namespace == null && !processor.test(id)))
 				{
 					return;
 				}
 			}
 		}
-
 	}
 
-	public void processSqlMaps(@Nonnull String targetNamespace, @Nonnull Processor<? super SqlMap> processor)
+	public void processSqlMaps(@Nonnull String targetNamespace, @Nonnull Predicate<? super SqlMap> processor)
 	{
-
 		for(DomFileElement<SqlMap> fileElement : findSqlMapFileElements())
 		{
 			SqlMap sqlMap = fileElement.getRootElement();
 			String namespace = sqlMap.getNamespace().getRawText();
-			if(targetNamespace.equals(namespace))
-			{
-				if(!processor.process(sqlMap))
-				{
-					return;
-				}
+			if (targetNamespace.equals(namespace) && !processor.test(sqlMap)) {
+				return;
 			}
 		}
-
 	}
 
 	public void processSqlMapNamespaceNames(CommonProcessors.CollectProcessor<String> processor)
 	{
-
 		for(DomFileElement<SqlMap> fileElement : findSqlMapFileElements())
 		{
 			SqlMap sqlMap = fileElement.getRootElement();
-			if(sqlMap.getNamespace().getRawText() != null && !processor.process(sqlMap.getNamespace().getRawText()))
+			if(sqlMap.getNamespace().getRawText() != null && !processor.test(sqlMap.getNamespace().getRawText()))
 			{
 				return;
 			}
 		}
 	}
 
-	public void processResultMaps(@Nonnull String targetNamespace, @Nonnull String targetId, @Nonnull Processor<? super ResultMap> processor)
+	public void processResultMaps(@Nonnull String targetNamespace, @Nonnull String targetId, @Nonnull Predicate<? super ResultMap> processor)
 	{
-
 		nsloop:
 		for(DomFileElement<SqlMap> fileElement : findSqlMapFileElements())
 		{
@@ -138,7 +124,7 @@ public class DomFileElementsFinder
 				{
 					if(targetId.equals(resultMap.getId().getRawText()))
 					{
-						if(!processor.process(resultMap))
+						if(!processor.test(resultMap))
 						{
 							return;
 						}
@@ -146,14 +132,11 @@ public class DomFileElementsFinder
 					}
 				}
 			}
-
 		}
-
 	}
 
-	public void processResultMapNames(@Nonnull Processor<String> processor)
+	public void processResultMapNames(@Nonnull Predicate<String> processor)
 	{
-
 		for(DomFileElement<SqlMap> fileElement : findSqlMapFileElements())
 		{
 			SqlMap rootElement = fileElement.getRootElement();
@@ -161,81 +144,64 @@ public class DomFileElementsFinder
 			for(ResultMap resultMap : rootElement.getResultMaps())
 			{
 				String id = resultMap.getId().getRawText();
-				if(id != null && (namespace != null && !processor.process(namespace + "." + id) || namespace == null && !processor.process(id)))
+				if(id != null && (namespace != null && !processor.test(namespace + "." + id) || namespace == null && !processor.test(id)))
 				{
 					return;
 				}
 			}
 		}
-
 	}
 
-	public void processMappers(@Nonnull final PsiClass clazz, @Nonnull final Processor<? super Mapper> processor)
+	public void processMappers(@Nonnull final PsiClass clazz, @Nonnull final Predicate<? super Mapper> processor)
 	{
-		application.runReadAction(new Runnable()
-		{
-			@Override
-			public void run()
+		application.runReadAction(() -> {
+			if(clazz.isInterface())
 			{
-				if(clazz.isInterface())
+				PsiIdentifier nameIdentifier = clazz.getNameIdentifier();
+				String qualifiedName = clazz.getQualifiedName();
+				if(nameIdentifier != null && qualifiedName != null)
 				{
-					PsiIdentifier nameIdentifier = clazz.getNameIdentifier();
-					String qualifiedName = clazz.getQualifiedName();
-					if(nameIdentifier != null && qualifiedName != null)
-					{
-						processMappers(qualifiedName, processor);
-					}
+					processMappers(qualifiedName, processor);
 				}
 			}
 		});
 	}
 
-	public void processMapperStatements(@Nonnull final PsiMethod method, @Nonnull final Processor<? super MapperIdentifiableStatement> processor)
+	public void processMapperStatements(@Nonnull final PsiMethod method, @Nonnull final Predicate<? super MapperIdentifiableStatement> processor)
 	{
-
-		application.runReadAction(new Runnable()
-		{
-			@Override
-			public void run()
+		application.runReadAction(() -> {
+			PsiClass clazz = method.getContainingClass();
+			if(clazz != null && clazz.isInterface())
 			{
-				PsiClass clazz = method.getContainingClass();
-				if(clazz != null && clazz.isInterface())
+				String qualifiedName = clazz.getQualifiedName();
+				String methodName = method.getName();
+				if(qualifiedName != null)
 				{
-					String qualifiedName = clazz.getQualifiedName();
-					String methodName = method.getName();
-					if(qualifiedName != null)
-					{
-						processMapperStatements(qualifiedName, methodName, processor);
-					}
+					processMapperStatements(qualifiedName, methodName, processor);
 				}
 			}
 		});
-
 	}
 
 	public boolean existsMapperStatement(PsiMethod method)
 	{
-		CommonProcessors.FindFirstProcessor<DomElement> processor = new CommonProcessors.FindFirstProcessor<DomElement>();
+		CommonProcessors.FindFirstProcessor<DomElement> processor = new CommonProcessors.FindFirstProcessor<>();
 		processMapperStatements(method, processor);
 		return processor.isFound();
 	}
 
-	private void processMappers(String className, Processor<? super Mapper> processor)
+	private void processMappers(String className, Predicate<? super Mapper> processor)
 	{
 		for(DomFileElement<Mapper> fileElement : findMapperFileElements())
 		{
 			Mapper mapper = fileElement.getRootElement();
-			if(className.equals(mapper.getNamespace().getRawText()))
-			{
-				if(!processor.process(mapper))
-				{
-					return;
-				}
+			if (className.equals(mapper.getNamespace().getRawText()) && !processor.test(mapper)) {
+				return;
 			}
 		}
 	}
 
-	private void processMapperStatements(String className, String methodName, Processor<? super MapperIdentifiableStatement> processor)
+	private void processMapperStatements(String className, String methodName, Predicate<? super MapperIdentifiableStatement> processor)
 	{
 		for(DomFileElement<Mapper> fileElement : findMapperFileElements())
 		{
@@ -244,12 +210,8 @@ public class DomFileElementsFinder
 			{
 				for(MapperIdentifiableStatement statement : mapper.getIdentifiableStatements())
 				{
-					if(methodName.equals(statement.getId().getRawText()))
-					{
-						if(!processor.process(statement))
-						{
-							return;
-						}
+					if (methodName.equals(statement.getId().getRawText()) && !processor.test(statement)) {
+						return;
 					}
 				}
 			}
@@ -266,5 +228,3 @@ public class DomFileElementsFinder
 		return domService.getFileElements(Mapper.class, project, GlobalSearchScope.allScope(project));
 	}
 }
-
-
