@@ -1,5 +1,6 @@
 package net.ishchenko.idea.minibatis;
 
+import consulo.navigation.NavigationRunner;
 import com.intellij.java.impl.ide.hierarchy.call.JavaCallHierarchyModel;
 import com.intellij.java.language.psi.PsiMethod;
 import consulo.annotation.access.RequiredReadAction;
@@ -66,9 +67,7 @@ public class IdentifiableStatementHierarchyProvider implements HierarchyProvider
     @RequiredUIAccess
     @Override
     public void targetSelected(PsiMethod target) {
-        if (target.canNavigate()) {
-            target.navigate(false);
-        }
+        NavigationRunner.navigate(target.getProject(), target, false);
     }
 
     @RequiredReadAction

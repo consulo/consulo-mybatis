@@ -1,5 +1,6 @@
 package net.ishchenko.idea.minibatis;
 
+import consulo.navigation.NavigationRunner;
 import com.intellij.java.language.JavaLanguage;
 import com.intellij.java.language.psi.PsiClass;
 import com.intellij.java.language.psi.PsiIdentifier;
@@ -77,7 +78,7 @@ public class MyBatis3ProxiesLineMarkerProvider implements LineMarkerProvider {
     private GutterIconNavigationHandler<PsiIdentifier> getNavigationHandler(final XmlElement statement) {
         return (e, elt) -> {
             if (statement instanceof Navigatable) {
-                ((Navigatable) statement).navigate(true);
+                NavigationRunner.navigate(statement.getProject(), (Navigatable) statement, true);
             }
             else {
                 throw new AssertionError("Could not navigate statement " + statement);
